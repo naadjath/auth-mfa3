@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <title>Authentification MFA</title>
+    <style>
+        body {
+            background-color: #FFF8F9;
+            font-family: Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        .boite {
+            background: white;
+            border: 1px solid #F2A7B8;
+            border-radius: 12px;
+            padding: 30px;
+            width: 360px;
+        }
+
+        h2 {
+            color: #8C6E6E;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 12px;
+            border: 1px solid #F2A7B8;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+        }
+
+        button {
+            width: 100%;
+            padding: 10px;
+            background-color: #F2A7B8;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background-color: #e090a0;
+        }
+
+        .msg {
+            margin-top: 10px;
+            font-size: 13px;
+            text-align: center;
+            color: #8C6E6E;
+        }
+
+        .etape {
+            display: none;
+        }
+
+        .etape.visible {
+            display: block;
+        }
+
+        .indicateur {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .rond {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: #F9C6D0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            color: #8C6E6E;
+            font-weight: bold;
+        }
+
+        .rond.actif {
+            background: #F2A7B8;
+            color: white;
+        }
+    </style>
+</head>
+<body>
+
+<div class="boite">
+    <h2> Connexion MFA</h2>
+
+   <div class="indicateur" id="indicateur">
+        <div class="rond actif" id="r1">1</div>
+        <div class="rond" id="r2">2</div>
+        <div class="rond" id="r3">3</div>
+    </div>
+
+    <!-- etape inscription -->
+    <div class="etape visible" id="etape-inscription">
+        <p style="color:#8C6E6E; font-size:13px; margin-bottom:12px">Crée ton compte</p>
+        <input type="text" id="reg-user" placeholder="Nom d'utilisateur">
+        <input type="password" id="reg-pass" placeholder="Mot de passe">
+        <input type="text" id="reg-phrase" placeholder="Ta phrase secrète (facteur 3)">
+        <button onclick="inscrire()">Créer le compte</button>
+        <p class="msg">Déjà inscrit ? <a href="#" onclick="allerLogin()" style="color:#F2A7B8">Se connecter</a></p>
+        <div class="msg" id="msg-inscription"></div>
+    </div>
+
+    <!-- etape 1 : mot de passe -->
+    <div class="etape" id="etape-login">
+        <p style="color:#8C6E6E; font-size:13px; margin-bottom:12px">Facteur 1 — Mot de passe</p>
+        <input type="text" id="login-user" placeholder="Nom d'utilisateur">
+        <input type="password" id="login-pass" placeholder="Mot de passe">
+        <button onclick="seConnecter()">Valider →</button>
+        <div class="msg" id="msg-login"></div>
+    </div>
+
+    <!-- etape 2 : SMS -->
+    <div class="etape" id="etape-sms">
+        <p style="color:#8C6E6E; font-size:13px; margin-bottom:12px">Facteur 2 — Code SMS</p>
+        <p style="font-size:12px; color:#aaa; margin-bottom:10px">Le code s'affiche dans le terminal du serveur</p>
+        <input type="text" id="sms-code" placeholder="Entre le code à 6 chiffres" maxlength="6">
+        <button onclick="verifierSMS()">Valider →</button>
+        <div class="msg" id="msg-sms"></div>
+    </div>
+
+    <!-- etape 3 : passphrase -->
+    <div class="etape" id="etape-phrase">
+        <p style="color:#8C6E6E; font-size:13px; margin-bottom:12px">Facteur 3 — Phrase secrète</p>
+        <input type="password" id="ma-phrase" placeholder="Ta phrase secrète">
+        <button onclick="verifierPhrase()">Accéder →</button>
+        <div class="msg" id="msg-phrase"></div>
+    </div>
+
+    <!-- succes -->
+   <!-- page bienvenue -->
+<div class="etape" id="etape-bienvenue">
+    <div style="text-align:center; padding: 10px 0 20px 0">
+        <div style="width:70px;height:70px;border-radius:50%;background:linear-gradient(135deg,#F9C6D0,#F2A7B8);display:flex;align-items:center;justify-content:center;font-size:2rem;margin:0 auto 14px auto;border:3px solid #F2A7B8">👤</div>
+        <p style="color:#8C6E6E;font-size:1.3rem;font-weight:bold;margin-bottom:6px" id="bienvenue-nom"></p>
+        <span style="display:inline-flex;align-items:center;gap:5px;background:#f0fdf4;border:1px solid #ef6ac7;border-radius:20px;padding:4px 12px;font-size:12px;color:#f52bab;margin-bottom:16px">
+            <span style="width:7px;height:7px;border-radius:50%;background:#d11fbf;display:inline-block"></span>
+            Vous etes Connectés :  3 facteurs validés
+        </span>
+        <p style="color:#b89898;font-size:11px;text-transform:uppercase;letter-spacing:1px;margin-bottom:6px">Ta phrase secrète</p>
+        <div style="background:#FFF0F3;border:1px dashed #F2A7B8;border-radius:8px;padding:10px 14px;color:#8C6E6E;font-size:13px;font-style:italic;margin-bottom:20px" id="bienvenue-phrase"></div>
+        <button onclick="seDeconnecter()" style="background:white;color:#F2A7B8;border:2px solid #F2A7B8;border-radius:8px;padding:10px;width:100%;font-size:14px;cursor:pointer"> Se déconnecter</button>
+    </div>
+</div>
+</div>
+
+<script>
+    const API = 'http://localhost:3001'
+   let monUser = ''
+    let monToken = ''
+
+    function afficher(id) {
+        document.querySelectorAll('.etape').forEach(e => e.classList.remove('visible'))
+        document.getElementById(id).classList.add('visible')
+    }
+
+    function allerLogin() {
+        afficher('etape-login')
+    }
+
+    function majRonds(etape) {
+        for (let i = 1; i <= 3; i++) {
+            const r = document.getElementById('r' + i)
+            r.className = 'rond' + (i === etape ? ' actif' : '')
+        }
+    }
+
+    async function inscrire() {
+        const username = document.getElementById('reg-user').value
+        const password = document.getElementById('reg-pass').value
+        const passphrase = document.getElementById('reg-phrase').value
+
+        const res = await fetch(API + '/register', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password, passphrase })
+        })
+        const data = await res.json()
+        document.getElementById('msg-inscription').textContent = data.msg
+
+        if (data.ok) {
+            setTimeout(() => afficher('etape-login'), 1000)
+        }
+    }
+
+    async function seConnecter() {
+        const username = document.getElementById('login-user').value
+        const password = document.getElementById('login-pass').value
+        monUser = username
+
+        const res = await fetch(API + '/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+        })
+        const data = await res.json()
+        document.getElementById('msg-login').textContent = data.msg
+
+        if (data.ok) {
+            majRonds(2)
+            afficher('etape-sms')
+        }
+    }
+
+    async function verifierSMS() {
+        const code = document.getElementById('sms-code').value
+
+        const res = await fetch(API + '/verify-sms', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: monUser, code })
+        })
+        const data = await res.json()
+        document.getElementById('msg-sms').textContent = data.msg
+
+        if (data.ok) {
+            majRonds(3)
+            afficher('etape-phrase')
+        }
+    }
+
+    async function verifierPhrase() {
+    const passphrase = document.getElementById('ma-phrase').value
+
+    const res = await fetch(API + '/verify-passphrase', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: monUser, passphrase })
+    })
+    const data = await res.json()
+    document.getElementById('msg-phrase').textContent = data.msg
+
+    if (data.ok) {
+        monToken = data.token
+        document.getElementById('bienvenue-nom').textContent = data.username
+        document.getElementById('bienvenue-phrase').textContent = '« ' + data.passphrase + ' »'
+        document.getElementById('indicateur').style.display = 'none'
+        document.querySelector('h2').textContent = ' Bienvenue !'
+        afficher('etape-bienvenue')
+    }
+}
+
+async function seDeconnecter() {
+    await fetch(API + '/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: monToken })
+    })
+    monUser = ''
+    monToken = ''
+    document.getElementById('indicateur').style.display = 'flex'
+    document.querySelector('h2').textContent = ' Connexion MFA'
+    document.getElementById('login-user').value = ''
+    document.getElementById('login-pass').value = ''
+    document.getElementById('sms-code').value = ''
+    document.getElementById('ma-phrase').value = ''
+    majRonds(1)
+    afficher('etape-login')
+}
+
+</script>
+
+</body>
+</html>
